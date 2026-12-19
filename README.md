@@ -12,14 +12,56 @@ Also, there are a few different branches, and it's not clear which is the best p
 
 You may also be interested in the version of the Watercolor code that is archived in the permanent collection of the Cooper Hewitt (the Smithsonian Design Museum). Their copy of the repository is here: https://github.com/CooperHewittCollection/watercolor
 
-If you are only interested in _using_ the archive of existing watercolor tiles (instead of trying to run this code to generate your own new tiles) you can access those tiles either from the Cooper Hewitt's servers, or via Stadia Maps.
+If you are only interested in _using_ the archive of existing watercolor tiles (instead of trying to run this code to generate your own new tiles) you can access those tiles from the Cooper Hewitt's servers or via Stadia Maps, or download them yourself from Amazon S3.
 * Using the tiles via Cooper Hewitt: https://github.com/CooperHewittCollection/watercolor_examples
 * Using the tiles via Stadia Maps: https://stadiamaps.com/stamen/
+* Downloading the tiles to host them yourself: see [Downloading the tiles from S3](#downloading-the-tiles-from-s3) below
 
 If you just want to learn more explanation about how we made this map, check out:
 * The original [annoucement blog post](https://stamen.com/maps-stamen-com-is-live-4e4dde30dd72/)
 * Our [Watercolor Process](https://stamen.com/watercolor-process-3dd5135861fe/) blog post
 * The [Watercolor Textures](https://stamen.com/watercolor-textures-15de97a4ad8b/) blog post
+
+Downloading the tiles from S3
+--
+
+We also keep the original Watercolor tiles in Amazon S3, at
+`s3://long-term.cache.maps.stamen.com/watercolor/{z}/{x}/{y}.jpg`.
+
+**The bucket is "Requester Pays."** You need an AWS account, every request
+must include `--request-payer requester`, and AWS bills your account for the
+requests and data transfer. Anonymous requests and plain HTTPS URLs will not work.
+
+	aws s3 cp --request-payer requester \
+	  s3://long-term.cache.maps.stamen.com/watercolor/2/3/1.jpg .
+
+**The bucket can't be listed**, so `aws s3 ls` and `aws s3 sync` won't work.
+Instead, use our [tile lists](https://github.com/stamen/watercolor/releases/tag/tile-list-2023-08):
+one gzipped file per zoom level, where each line is a `z/x/y.jpg` path that exists in the bucket.
+The lists come from an S3 inventory taken in August 2023.
+
+**Coverage:** 54,964,258 tiles, about 573 GB in total.
+
+| Zoom  | Tiles      | Coverage                                     |
+| ----- | ---------- | -------------------------------------------- |
+| 0–10  | 1,398,101  | Complete                                     |
+| 11    | 4,136,685  | About 99% of the world                       |
+| 12–20 | 49,429,472 | Partial, mostly areas that were viewed often |
+
+Requesting a tile that isn't in the list returns `403 Forbidden`, not `404 Not Found`.
+
+**Cost:** at AWS's US list prices in December 2026, downloading every tile costs roughly
+$65–75 to a computer outside AWS, or about $22 (requests only) to an EC2 instance in
+the same region as the bucket. Zooms 0–11 alone cost a few dollars.
+
+**Example:** to download one zoom level with [s5cmd](https://github.com/peak/s5cmd):
+
+	Z=12
+	curl -LO https://github.com/stamen/watercolor/releases/download/tile-list-2023-08/watercolor-z$Z.txt.gz
+	gunzip -c watercolor-z$Z.txt.gz \
+	  | sed 's#.*#cp s3://long-term.cache.maps.stamen.com/watercolor/& watercolor/&#' \
+	  > cmds.txt
+	s5cmd --request-payer requester run cmds.txt
 
 Getting Started
 --
